@@ -360,6 +360,13 @@ func BindScaled(h Handler, scaleOf func() float64) *toolkit.Surface {
 // SecondaryClicker, ContextMenuHost, ClipboardController, Accessible, damager)
 // is lost to a wrapper that would satisfy only bare Handler.
 func bind(surf *toolkit.Surface, h Handler, scaleOf func() float64, ap *appearancePump, onReady func()) *toolkit.Surface {
+	return bindFit(surf, h, scaleOf, ap, onReady, nil)
+}
+
+// bindFit is bind for a window that follows its content's height: fit (when
+// non-nil) is asked after every frame, on the UI thread, and resizes the window
+// when the handler's preferred height changed.
+func bindFit(surf *toolkit.Surface, h Handler, scaleOf func() float64, ap *appearancePump, onReady func(), fit *fitter) *toolkit.Surface {
 	var lastW, lastH int
 	var lastScale float64
 	var frames int
@@ -372,6 +379,7 @@ func bind(surf *toolkit.Surface, h Handler, scaleOf func() float64, ap *appearan
 		}
 		ap.poll()
 		buf, w, hh, _ := h.Frame()
+		fit.follow(r.W, scale)
 		// Fire onReady exactly once, after the first frame's buffer has been
 		// blitted (see the function doc). Counting stops once it fires, so the
 		// counter cannot run away over a long session and the callback cannot

@@ -84,7 +84,7 @@ func main() {
 / MouseUp / Scroll / Key). It may additionally implement any of the optional
 capability interfaces — `AppearanceSink`, `ShortcutSink`, `ModifiedClicker`,
 `ModifiedKeyer`, `SecondaryClicker`, `ContextMenuHost`, `ClipboardController`,
-`Accessible`, `NativeControlProvider` — and the run loop, which never wraps the
+`Accessible`, `NativeControlProvider`, `HeightFitter` — and the run loop, which never wraps the
 handler, will honour each one it finds.
 
 ## Accessibility of painted widgets
@@ -182,6 +182,27 @@ opened the main window or after it returned; `ErrNotSupported` on a back-end
 without the capability: macOS, Windows and GTK4 (`GO_WIDGETS_GTK=1`) have it; X11,
 Wayland, wasm and Android answer `ErrNotSupported`. Parent/modality is not
 offered.
+
+### A window that fits its content: `FitHeight`, `HeightFitter`
+
+```go
+application.OpenWindow(application.WindowConfig{
+    Title: "Server", Width: 480, FitHeight: true, // MinHeight / MaxHeight optional
+}, formHandler) // formHandler also implements HeightFitter
+
+func (v *form) PreferredHeight(width float64) float64 { /* logical points */ }
+```
+
+With `FitHeight`, the window is exactly as tall as the handler's
+`PreferredHeight(width)` says (rounded up, held to `MinHeight`/`MaxHeight`; the
+default cap is the usable screen height), so there is no empty band under the
+last control. The measure is in logical points, so a 1x and a 2x display get the
+same window, and it is taken again after every frame: a message that appears or a
+page that is swapped makes the window follow. The user cannot resize such a
+window. Resizing an open window needs go-widgets/window's `ContentSizer` (macOS
+today); elsewhere the window keeps its opening height. Apple's guidance is to
+"choose an initial window size that minimizes empty areas within it"
+([Windows, HIG](https://developer.apple.com/design/human-interface-guidelines/windows)).
 
 ## Native dialogs: `OpenFile`, `SaveFile`, `Alert`, `Confirm`
 

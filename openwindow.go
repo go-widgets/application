@@ -16,6 +16,19 @@ import (
 type WindowConfig struct {
 	Title         string
 	Width, Height float64 // logical points; zero lets the platform choose
+
+	// FitHeight makes the window exactly as tall as its content needs, with no
+	// empty band under the last control: the height comes from the handler's
+	// [HeightFitter] (Height is then only the fallback for a handler that is
+	// not one), is set before the window opens and follows the content as it
+	// changes. The user cannot resize such a window, since its height is the
+	// content's. On a back-end that cannot resize an open window (see
+	// go-widgets/window's ContentSizer: macOS today) the window keeps the
+	// height it opened at.
+	FitHeight bool
+	// MinHeight and MaxHeight bound a fitted height, in logical points. Zero
+	// means no lower bound, and for the upper bound the usable screen height.
+	MinHeight, MaxHeight float64
 }
 
 // Window is a secondary window opened by [OpenWindow]. Its methods are safe from
@@ -75,13 +88,31 @@ func OpenWindow(cfg WindowConfig, h Handler) (*Window, error) {
 		}
 	}
 	ap := newAppearancePump(parent, h)
-	surf := bind(toolkit.NewSurface(nil), h, scaleOf, ap, nil)
+	height := int(cfg.Height)
+	var fit *fitter
+	if hf, ok := h.(HeightFitter); ok && cfg.FitHeight {
+		fit = &fitter{h: hf, lo: cfg.MinHeight, hi: maxHeight(cfg.MaxHeight), set: func(cw, ch int) error {
+			w.mu.Lock()
+			c := w.child
+			w.mu.Unlock()
+			if c == nil {
+				return ErrNoWindow
+			}
+			return gw.SetContentSize(c, cw, ch)
+		}}
+		if fh := gw.FitHeight(hf.PreferredHeight(cfg.Width), fit.lo, fit.hi); fh > 0 {
+			height = fh
+			fit.last = fh
+		}
+	}
+	surf := bindFit(toolkit.NewSurface(nil), h, scaleOf, ap, nil, fit)
 	ap.start()
 
 	child, err := gw.OpenChild(parent, gw.Config{
 		Title:       cfg.Title,
 		Width:       int(cfg.Width),
-		Height:      int(cfg.Height),
+		Height:      height,
+		FixedSize:   fit != nil,
 		RenderScale: gw.NativeScale,
 	}, surf, w.closed)
 	if err != nil {

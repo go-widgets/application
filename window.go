@@ -16,7 +16,7 @@
 //
 // The optional capability interfaces (AppearanceSink, ShortcutSink,
 // ModifiedClicker, ModifiedKeyer, SecondaryClicker, ContextMenuHost,
-// ClipboardController, Accessible, NativeControlProvider) are the reason the run
+// ClipboardController, Accessible, NativeControlProvider, HeightFitter) are the reason the run
 // loop must never WRAP a Handler: a wrapper would satisfy the bare Handler
 // interface and silently drop every capability the concrete handler also
 // implements.
