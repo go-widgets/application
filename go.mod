@@ -8,7 +8,7 @@ require (
 	github.com/go-widgets/tray v0.18.1
 	github.com/go-widgets/window v0.113.0
 	github.com/godbus/dbus/v5 v5.2.4
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
