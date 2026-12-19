@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/go-macos/objc v0.13.0
-	github.com/go-widgets/toolkit v0.433.1
+	github.com/go-widgets/toolkit v0.437.0
 	github.com/go-widgets/tray v0.18.1
 	github.com/go-widgets/window v0.113.0
 	github.com/godbus/dbus/v5 v5.2.4
