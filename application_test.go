@@ -227,3 +227,48 @@ func TestAttachTrayDefaultReportsAFailure(t *testing.T) {
 		t.Fatalf("attachTray = %v, want tray.ErrNoBackend", err)
 	}
 }
+
+// A window is themed only with a manager and someone who reads it.
+func TestNewThemedPumpThemesOnlyWhoAsks(t *testing.T) {
+	mgr := defaultThemeManager()
+	sink := newThemedApp()
+	for name, c := range map[string]struct {
+		h        Handler
+		mgr      *toolkit.ThemeManager
+		supplied bool
+		want     bool
+	}{
+		"nobody asks":             {&plainHandler{}, mgr, false, false},
+		"sink, no manager":        {sink, nil, false, false},
+		"supplied, but none":      {&plainHandler{}, nil, true, false},
+		"sink":                    {sink, mgr, false, true},
+		"supplied, handler blind": {&plainHandler{}, mgr, true, true},
+	} {
+		if p := newThemedPump(nopBackend{}, c.h, c.mgr, c.supplied); (p.theme != nil) != c.want {
+			t.Errorf("%s: themed = %v, want %v", name, p.theme != nil, c.want)
+		}
+	}
+}
+
+// Every step of an unthemed window's feed does nothing.
+func TestUnthemedFeedIsInert(t *testing.T) {
+	var f *themeFeed
+	for name, step := range map[string]func(){
+		"attach": func() { f.attach(func() {}) },
+		"start":  f.start,
+		"poll":   f.poll,
+		"close":  f.close,
+	} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("%s on no feed: %v", name, r)
+				}
+			}()
+			step()
+		}()
+	}
+	if f.wasRestyled() {
+		t.Error("no feed restyled a frame")
+	}
+}
