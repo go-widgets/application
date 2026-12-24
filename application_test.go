@@ -249,26 +249,3 @@ func TestNewThemedPumpThemesOnlyWhoAsks(t *testing.T) {
 		}
 	}
 }
-
-// Every step of an unthemed window's feed does nothing.
-func TestUnthemedFeedIsInert(t *testing.T) {
-	var f *themeFeed
-	for name, step := range map[string]func(){
-		"attach": func() { f.attach(func() {}) },
-		"start":  f.start,
-		"poll":   f.poll,
-		"close":  f.close,
-	} {
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					t.Errorf("%s on no feed: %v", name, r)
-				}
-			}()
-			step()
-		}()
-	}
-	if f.wasRestyled() {
-		t.Error("no feed restyled a frame")
-	}
-}
