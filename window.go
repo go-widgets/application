@@ -44,8 +44,13 @@ var ErrUnsupported = errors.New("application: no native window back-end on this 
 // SystemAppearance carries look-and-feel harvested from the host UI so the
 // renderer can match the live system look rather than a fixed palette.
 type SystemAppearance struct {
-	// Dark is the effective dark/light mode (macOS effectiveAppearance).
+	// Dark is the effective dark/light mode (macOS effectiveAppearance). When
+	// Unknown is set it is the last mode the system did state, false if it
+	// never stated one.
 	Dark bool
+	// Unknown says the system expressed no light/dark preference, or could not
+	// be asked. Keep your own theme then: a false Dark does not mean light.
+	Unknown bool
 	// Accent is the user's accent colour (macOS controlAccentColor); only
 	// meaningful when HasAccent is set.
 	Accent    color.RGBA

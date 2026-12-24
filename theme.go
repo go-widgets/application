@@ -99,9 +99,13 @@ type themeTee struct {
 
 // SystemAppearance tells the manager only when the preference itself moved, so
 // an accent change does not overwrite what an app following its own
-// toolkit.ColorScheme recorded.
+// toolkit.ColorScheme recorded. An unknown mode is not told at all: the manager
+// keeps what it had.
 func (t *themeTee) SystemAppearance(a SystemAppearance) {
-	if s := t.share; !s.told || a.Dark != s.dark {
+	if s := t.share; a.Unknown {
+		// A window opened meanwhile has read no mode of its own.
+		a.Dark = s.dark
+	} else if !s.told || a.Dark != s.dark {
 		s.dark, s.told = a.Dark, true
 		s.mgr.SetSystemDark(a.Dark)
 	}
