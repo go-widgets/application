@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/go-macos/objc v0.13.0
+	github.com/go-widgets/painter v0.20.1
 	github.com/go-widgets/toolkit v0.440.6
 	github.com/go-widgets/tray v0.18.1
 	github.com/go-widgets/window v0.113.0
@@ -34,7 +35,6 @@ require (
 	github.com/go-widgets/android v0.16.0 // indirect
 	github.com/go-widgets/gpupainter v0.4.0 // indirect
 	github.com/go-widgets/mvvm v0.15.0 // indirect
-	github.com/go-widgets/painter v0.20.1 // indirect
 	github.com/go-widgets/textinput v0.1.1 // indirect
 	github.com/go-widgets/vcs v0.1.0 // indirect
 	github.com/go-widgets/webcanvas v0.14.1 // indirect

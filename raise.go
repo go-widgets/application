@@ -7,6 +7,7 @@ package application
 import (
 	"sync"
 
+	"github.com/go-widgets/toolkit"
 	gw "github.com/go-widgets/window"
 )
 
@@ -28,6 +29,20 @@ var ErrNoWindow = gw.ErrClosed
 var current struct {
 	mu  sync.Mutex
 	win gw.Backend
+	// theme is the running application's manager, which OpenWindow shares.
+	theme *toolkit.ThemeManager
+}
+
+func setCurrentTheme(m *toolkit.ThemeManager) {
+	current.mu.Lock()
+	current.theme = m
+	current.mu.Unlock()
+}
+
+func currentTheme() *toolkit.ThemeManager {
+	current.mu.Lock()
+	defer current.mu.Unlock()
+	return current.theme
 }
 
 func setCurrent(w gw.Backend) {
