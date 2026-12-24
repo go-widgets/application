@@ -27,10 +27,11 @@ type childParent struct {
 }
 
 func (p *childParent) OpenChild(cfg gw.Config, root toolkit.Widget, onClose func()) (gw.Child, error) {
+	// Kept on failure too, so a test can draw the window that never opened.
+	p.cfg, p.root, p.onClose = cfg, root, onClose
 	if p.err != nil {
 		return nil, p.err
 	}
-	p.cfg, p.root, p.onClose = cfg, root, onClose
 	p.child = &fakeChild{onClose: onClose}
 	if p.scaled {
 		return scaledChild{p.child, p.scale}, nil

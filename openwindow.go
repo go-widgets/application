@@ -39,6 +39,7 @@ type Window struct {
 	gone    bool
 	onClose func()
 	stop    chan struct{} // ends the window's repaint clock
+	release func()        // ends the window's theme subscription
 }
 
 // OpenWindow opens a second top-level window showing h, on the loop [Run] is
@@ -87,7 +88,18 @@ func OpenWindow(cfg WindowConfig, h Handler) (*Window, error) {
 			cc.SetSystemClipboard(c)
 		}
 	}
-	ap := newAppearancePump(parent, h)
+	ap := newThemedPump(parent, h, currentTheme())
+	ap.theme.attach(w.repaint)
+	w.release = ap.theme.close
+	opened := false
+	defer func() {
+		if !opened {
+			ap.theme.close()
+		}
+	}()
+	// Before anything asks h to measure itself: it may do so with its theme.
+	ap.start()
+	ap.theme.start()
 	height := int(cfg.Height)
 	var fit *fitter
 	if hf, ok := h.(HeightFitter); ok && cfg.FitHeight {
@@ -106,7 +118,6 @@ func OpenWindow(cfg WindowConfig, h Handler) (*Window, error) {
 		}
 	}
 	surf := bindFit(toolkit.NewSurface(nil), h, scaleOf, ap, nil, fit)
-	ap.start()
 
 	child, err := gw.OpenChild(parent, gw.Config{
 		Title:       cfg.Title,
@@ -118,6 +129,7 @@ func OpenWindow(cfg WindowConfig, h Handler) (*Window, error) {
 	if err != nil {
 		return nil, err
 	}
+	opened = true
 	w.mu.Lock()
 	w.child = child
 	w.mu.Unlock()
@@ -160,9 +172,23 @@ func (w *Window) closed() {
 	close(w.stop)
 	f := w.onClose
 	w.onClose = nil
+	release := w.release
 	w.mu.Unlock()
+	if release != nil {
+		release()
+	}
 	if f != nil {
 		f()
+	}
+}
+
+// repaint asks the window for a frame, once it exists and can be asked.
+func (w *Window) repaint() {
+	w.mu.Lock()
+	c := w.child
+	w.mu.Unlock()
+	if r, ok := c.(gw.Repainter); ok {
+		r.Repaint()
 	}
 }
 

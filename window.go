@@ -16,7 +16,7 @@
 //
 // The optional capability interfaces (AppearanceSink, ShortcutSink,
 // ModifiedClicker, ModifiedKeyer, SecondaryClicker, ContextMenuHost,
-// ClipboardController, Accessible, NativeControlProvider, HeightFitter) are the reason the run
+// ClipboardController, Accessible, NativeControlProvider, HeightFitter, ThemeSink) are the reason the run
 // loop must never WRAP a Handler: a wrapper would satisfy the bare Handler
 // interface and silently drop every capability the concrete handler also
 // implements.
@@ -255,4 +255,13 @@ type Config struct {
 	// uses; see [SetMenu] for the platforms and for changing it later. Nil leaves
 	// the platform's default (on macOS, the bare application menu).
 	Menu *tray.Menu
+
+	// Theme holds the app's light/dark choice: keep it, offer System, Light and
+	// Dark with [toolkit.ThemeManager.SetMode], and persist Mode().String().
+	// [Run] keeps it told of the system's preference, before the first frame and
+	// while running, and repaints when what is in effect changes. A handler that
+	// is a [ThemeSink] is handed the theme; any other reads Theme() in Frame.
+	//
+	// Nil leaves a ThemeSink following the system with the default family.
+	Theme *toolkit.ThemeManager
 }

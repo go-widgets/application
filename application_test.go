@@ -227,3 +227,23 @@ func TestAttachTrayDefaultReportsAFailure(t *testing.T) {
 		t.Fatalf("attachTray = %v, want tray.ErrNoBackend", err)
 	}
 }
+
+// A window is themed only with a manager and someone who reads it.
+func TestNewThemedPumpThemesOnlyWhoAsks(t *testing.T) {
+	mgr := defaultThemeManager()
+	sink := newThemedApp()
+	for name, c := range map[string]struct {
+		h     Handler
+		share *themeShare
+		want  bool
+	}{
+		"nobody asks":             {&plainHandler{}, &themeShare{mgr: mgr}, false},
+		"sink, no manager":        {sink, nil, false},
+		"sink":                    {sink, &themeShare{mgr: mgr}, true},
+		"supplied, handler blind": {&plainHandler{}, &themeShare{mgr: mgr, supplied: true}, true},
+	} {
+		if p := newThemedPump(nopBackend{}, c.h, c.share); (p.theme != nil) != c.want {
+			t.Errorf("%s: themed = %v, want %v", name, p.theme != nil, c.want)
+		}
+	}
+}

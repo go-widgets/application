@@ -10,7 +10,7 @@ lifecycle. It opens the native OS window, drives its run loop, blits the
 handler's own RGBA framebuffer into it, composes a system-tray / menu-bar icon
 alongside the window (via [`go-widgets/tray`](https://github.com/go-widgets/tray)),
 threads the live system appearance (dark/light, accent, system font) into the
-handler, translates native input into the toolkit's event vocabulary, publishes
+handler (and the matching toolkit theme, see `ThemeSink`), translates native input into the toolkit's event vocabulary, publishes
 an accessibility tree, and fires a `ready` callback once the first frame is on
 screen. No WebKit, no wasm, no HTTP — every widget is drawn by the framework and
 the window is just a bitmap surface plus a native event source. Everything is
@@ -82,10 +82,57 @@ func main() {
 
 `handler` implements `application.Handler` (Frame / Resize / MouseDown / MouseMove
 / MouseUp / Scroll / Key). It may additionally implement any of the optional
-capability interfaces — `AppearanceSink`, `ShortcutSink`, `ModifiedClicker`,
-`ModifiedKeyer`, `SecondaryClicker`, `ContextMenuHost`, `ClipboardController`,
-`Accessible`, `NativeControlProvider`, `HeightFitter` — and the run loop, which never wraps the
-handler, will honour each one it finds.
+capability interfaces — `AppearanceSink`, `ThemeSink`, `ShortcutSink`,
+`ModifiedClicker`, `ModifiedKeyer`, `SecondaryClicker`, `ContextMenuHost`,
+`ClipboardController`, `Accessible`, `NativeControlProvider`, `HeightFitter` —
+and the run loop, which never wraps the handler, will honour each one it finds.
+
+## Light and dark: `ThemeSink`, `Config.Theme`
+
+A handler that implements `ThemeSink` follows the system's light/dark
+preference, live, with nothing else to wire:
+
+```go
+func (v *View) UseTheme(t *toolkit.Theme) { v.theme = t } // draw with v.theme in Frame
+```
+
+`UseTheme` is called before the first frame and on each change, always on the UI
+thread. The widgets are not rebuilt, so selection, scroll, focus and text being
+edited survive a switch, and the frame after it is presented whole.
+
+To offer System / Light / Dark, give `Run` a `toolkit.ThemeManager` and call
+`SetMode` from anywhere; the window repaints. Persisting the choice is the app's.
+
+```go
+family, _ := toolkit.ThemeFamilyNamed("default")
+themes := toolkit.NewThemeManager(family)
+themes.SetMode(saved) // toolkit.ThemeSystem, ThemeLight or ThemeDark
+cfg := application.Config{Title: "App", Theme: themes}
+// later, from any goroutine: themes.SetMode(toolkit.ThemeDark)
+```
+
+Windows opened with `OpenWindow` share that manager. A handler without
+`ThemeSink` behaves as before, and `AppearanceSink` (the raw dark flag, accent
+and system font) is unchanged and can be implemented alongside. The accent colour
+is not folded into the theme. A host using `Bind` themes its handler itself.
+
+| back-end | System mode at start | follows a switch live |
+|---|---|---|
+| macOS (Cocoa) | yes | yes |
+| Windows (Win32) | yes | yes |
+| X11, Wayland | yes, with an XDG desktop portal | yes (portal re-read, 500 ms cache) |
+| GTK4, Android, wasm | no: light | no |
+
+Where the back-end reports nothing, forced Light and Dark still work, and an app
+may feed the preference itself with `ThemeManager.Follow`. Call it once the
+window is open (from the `onReady` callback passed to `Run`, or from the
+handler), not before `Run`: on X11
+or Wayland without a portal the back-end's reading cannot yet be told from a real
+"light", so `Run`'s first one replaces a preference recorded earlier. Opening a
+second window does not repeat it. Forcing a mode themes what the handler draws;
+it does not restyle the title bar or native controls.
+These rows are read from the `window` back-ends' source; the unit tests use a
+fake window.
 
 ## Accessibility of painted widgets
 

@@ -127,7 +127,21 @@ func run(cfg Config, h Handler, onReady func(), quit <-chan struct{}) error {
 		}
 	}
 
-	ap := newAppearancePump(win, h)
+	// The theme manager is the app's, or one that follows the system; secondary
+	// windows share it.
+	themes := cfg.Theme
+	if themes == nil {
+		themes = defaultThemeManager()
+	}
+	share := &themeShare{mgr: themes, supplied: cfg.Theme != nil}
+	setCurrentTheme(share)
+	defer setCurrentTheme(nil)
+	ap := newThemedPump(win, h, share)
+	if r, ok := win.(gw.Repainter); ok {
+		// A theme change does not wait for the clock below.
+		ap.theme.attach(r.Repaint)
+	}
+	defer ap.theme.close()
 	bind(surf, h, scaleOf, ap, onReady)
 
 	// The handler's Frame is also this application's CLOCK, not just its
@@ -174,6 +188,7 @@ func run(cfg Config, h Handler, onReady func(), quit <-chan struct{}) error {
 	}
 
 	ap.start()
+	ap.theme.start()
 	return win.Run(surf)
 }
 
@@ -378,6 +393,7 @@ func bindFit(surf *toolkit.Surface, h Handler, scaleOf func() float64, ap *appea
 			h.Resize(r.W, r.H, scale)
 		}
 		ap.poll()
+		ap.theme.poll()
 		buf, w, hh, _ := h.Frame()
 		fit.follow(r.W, scale)
 		// Fire onReady exactly once, after the first frame's buffer has been
@@ -409,7 +425,15 @@ func bindFit(surf *toolkit.Surface, h Handler, scaleOf func() float64, ap *appea
 	// (a spinner animating over an otherwise static view) is the biggest cost.
 	// A handler that cannot answer keeps whole-surface present.
 	if d, ok := h.(damager); ok {
-		surf.Damage = d.DamageRects
+		surf.Damage = func() []toolkit.Rect {
+			// Asked even when the answer is discarded, so the handler's damage
+			// is consumed as on any frame. No rectangles means the whole frame.
+			rects := d.DamageRects()
+			if ap.theme.wasRestyled() {
+				return nil
+			}
+			return rects
+		}
 	}
 	return surf
 }
@@ -562,6 +586,8 @@ type appearancePump struct {
 	sink AppearanceSink
 	last SystemAppearance
 	set  bool
+	// theme is set for a themed window only (see newThemedPump).
+	theme *themeFeed
 }
 
 func newAppearancePump(win gw.Backend, h Handler) *appearancePump {

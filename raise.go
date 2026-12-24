@@ -28,6 +28,20 @@ var ErrNoWindow = gw.ErrClosed
 var current struct {
 	mu  sync.Mutex
 	win gw.Backend
+	// theme is the running application's theme, which OpenWindow shares.
+	theme *themeShare
+}
+
+func setCurrentTheme(s *themeShare) {
+	current.mu.Lock()
+	current.theme = s
+	current.mu.Unlock()
+}
+
+func currentTheme() *themeShare {
+	current.mu.Lock()
+	defer current.mu.Unlock()
+	return current.theme
 }
 
 func setCurrent(w gw.Backend) {
