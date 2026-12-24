@@ -26,7 +26,7 @@ func TestUnthemedFeedIsInert(t *testing.T) {
 			step()
 		}()
 	}
-	if f.wasRestyled() {
+	if f.takeRestyled() {
 		t.Error("no feed restyled a frame")
 	}
 }

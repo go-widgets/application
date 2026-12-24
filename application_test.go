@@ -233,18 +233,16 @@ func TestNewThemedPumpThemesOnlyWhoAsks(t *testing.T) {
 	mgr := defaultThemeManager()
 	sink := newThemedApp()
 	for name, c := range map[string]struct {
-		h        Handler
-		mgr      *toolkit.ThemeManager
-		supplied bool
-		want     bool
+		h     Handler
+		share *themeShare
+		want  bool
 	}{
-		"nobody asks":             {&plainHandler{}, mgr, false, false},
-		"sink, no manager":        {sink, nil, false, false},
-		"supplied, but none":      {&plainHandler{}, nil, true, false},
-		"sink":                    {sink, mgr, false, true},
-		"supplied, handler blind": {&plainHandler{}, mgr, true, true},
+		"nobody asks":             {&plainHandler{}, &themeShare{mgr: mgr}, false},
+		"sink, no manager":        {sink, nil, false},
+		"sink":                    {sink, &themeShare{mgr: mgr}, true},
+		"supplied, handler blind": {&plainHandler{}, &themeShare{mgr: mgr, supplied: true}, true},
 	} {
-		if p := newThemedPump(nopBackend{}, c.h, c.mgr, c.supplied); (p.theme != nil) != c.want {
+		if p := newThemedPump(nopBackend{}, c.h, c.share); (p.theme != nil) != c.want {
 			t.Errorf("%s: themed = %v, want %v", name, p.theme != nil, c.want)
 		}
 	}

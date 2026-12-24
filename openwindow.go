@@ -88,7 +88,7 @@ func OpenWindow(cfg WindowConfig, h Handler) (*Window, error) {
 			cc.SetSystemClipboard(c)
 		}
 	}
-	ap := newThemedPump(parent, h, currentTheme(), false)
+	ap := newThemedPump(parent, h, currentTheme())
 	ap.theme.attach(w.repaint)
 	w.release = ap.theme.close
 	opened := false
@@ -97,6 +97,9 @@ func OpenWindow(cfg WindowConfig, h Handler) (*Window, error) {
 			ap.theme.close()
 		}
 	}()
+	// Before anything asks h to measure itself: it may do so with its theme.
+	ap.start()
+	ap.theme.start()
 	height := int(cfg.Height)
 	var fit *fitter
 	if hf, ok := h.(HeightFitter); ok && cfg.FitHeight {
@@ -115,8 +118,6 @@ func OpenWindow(cfg WindowConfig, h Handler) (*Window, error) {
 		}
 	}
 	surf := bindFit(toolkit.NewSurface(nil), h, scaleOf, ap, nil, fit)
-	ap.start()
-	ap.theme.start()
 
 	child, err := gw.OpenChild(parent, gw.Config{
 		Title:       cfg.Title,

@@ -199,7 +199,7 @@ func TestThemePumpLeavesAppearanceSinksAlone(t *testing.T) {
 	mgr := defaultThemeManager()
 	win := &fakeAppearance{}
 	h := &recorder{}
-	p := newThemedPump(win, h, mgr, true)
+	p := newThemedPump(win, h, &themeShare{mgr: mgr, supplied: true})
 	p.start()
 	p.theme.start()
 	defer p.theme.close()
@@ -216,7 +216,7 @@ func TestThemePumpLeavesAppearanceSinksAlone(t *testing.T) {
 func TestThemeWithoutAnAppearanceReader(t *testing.T) {
 	mgr := defaultThemeManager()
 	app := newThemedApp()
-	p := newThemedPump(nopBackend{}, app, mgr, false)
+	p := newThemedPump(nopBackend{}, app, &themeShare{mgr: mgr})
 	p.start()
 	p.theme.start()
 	defer p.theme.close()
@@ -234,12 +234,24 @@ func TestThemeWithoutAnAppearanceReader(t *testing.T) {
 // A second window follows too, under the gated loop, and lets go when closed.
 func TestSecondWindowFollowsTheTheme(t *testing.T) {
 	mgr := defaultThemeManager()
-	setCurrentTheme(mgr)
-	defer setCurrentTheme(nil)
-	parent := &themedParent{childParent: childParent{fakeWindow: newFakeWindow(true)}}
-	parent.ap.Dark = true
-	withCurrent(t, parent)
+	runThemed(t, mgr, true, func(parent *themedParent) {
+		secondWindowFollows(t, mgr, parent)
+	})
+}
 
+// runThemed runs a main window whose handler knows nothing of themes, and script
+// as its loop, so what a second window gets is what Run wired.
+func runThemed(t *testing.T, mgr *toolkit.ThemeManager, dark bool, script func(*themedParent)) {
+	t.Helper()
+	parent := &themedParent{childParent: childParent{fakeWindow: newFakeWindow(true)}, script: script}
+	parent.ap.Dark = dark
+	withWindow(t, parent, false)
+	if err := run(Config{Theme: mgr}, &plainHandler{}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func secondWindowFollows(t *testing.T, mgr *toolkit.ThemeManager, parent *themedParent) {
 	app := &gatedThemedApp{themedApp: newThemedApp()}
 	w, err := OpenWindow(WindowConfig{}, app)
 	if err != nil {
@@ -278,7 +290,7 @@ func TestSecondWindowFollowsTheTheme(t *testing.T) {
 
 func TestSecondWindowThatFailsToOpenUnsubscribes(t *testing.T) {
 	mgr := defaultThemeManager()
-	setCurrentTheme(mgr)
+	setCurrentTheme(&themeShare{mgr: mgr})
 	defer setCurrentTheme(nil)
 	boom := errors.New("boom")
 	withCurrent(t, &childParent{fakeWindow: newFakeWindow(true), err: boom})
@@ -295,7 +307,13 @@ func TestSecondWindowThatFailsToOpenUnsubscribes(t *testing.T) {
 // themedParent is a main window that reports an appearance and opens children.
 type themedParent struct {
 	childParent
-	ap gw.Appearance
+	ap     gw.Appearance
+	script func(*themedParent)
+}
+
+func (p *themedParent) Run(toolkit.Widget) error {
+	p.script(p)
+	return nil
 }
 
 func (p *themedParent) Appearance() gw.Appearance      { return p.ap }

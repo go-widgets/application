@@ -133,9 +133,10 @@ func run(cfg Config, h Handler, onReady func(), quit <-chan struct{}) error {
 	if themes == nil {
 		themes = defaultThemeManager()
 	}
-	setCurrentTheme(themes)
+	share := &themeShare{mgr: themes, supplied: cfg.Theme != nil}
+	setCurrentTheme(share)
 	defer setCurrentTheme(nil)
-	ap := newThemedPump(win, h, themes, cfg.Theme != nil)
+	ap := newThemedPump(win, h, share)
 	if r, ok := win.(gw.Repainter); ok {
 		// A theme change does not wait for the clock below.
 		ap.theme.attach(r.Repaint)
@@ -428,7 +429,7 @@ func bindFit(surf *toolkit.Surface, h Handler, scaleOf func() float64, ap *appea
 			// Asked even when the answer is discarded, so the handler's damage
 			// is consumed as on any frame. No rectangles means the whole frame.
 			rects := d.DamageRects()
-			if ap.theme.wasRestyled() {
+			if ap.theme.takeRestyled() {
 				return nil
 			}
 			return rects

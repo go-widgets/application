@@ -40,6 +40,18 @@ func defaultThemeManager() *toolkit.ThemeManager {
 	return toolkit.NewThemeManager(family)
 }
 
+// themeShare is what the windows of one [Run] share about its theme.
+type themeShare struct {
+	mgr *toolkit.ThemeManager
+	// supplied says mgr is [Config.Theme], which the app may read from any
+	// window, with or without a [ThemeSink].
+	supplied bool
+	// dark and told are what the manager was last told the system says, so that
+	// opening a window does not repeat it over what an app's own
+	// toolkit.ColorScheme recorded since. UI thread only.
+	dark, told bool
+}
+
 // themeFeed carries one window's theme from the manager to its handler. A window
 // that is not themed has none, and every method accepts that nil.
 type themeFeed struct {
@@ -50,27 +62,30 @@ type themeFeed struct {
 	unsubscribe func()
 	// dirty is raised by the manager, from whatever goroutine changed it.
 	dirty atomic.Bool
-	// restyled says the frame being composed follows a theme change, so all of it
-	// has to be presented.
+	// restyled says a theme change has not reached the screen yet, so the next
+	// frame presented has to be presented whole.
 	restyled bool
+	// closed stops a change already being notified from reaching a window that
+	// let go in the meantime.
+	closed atomic.Bool
 }
 
 // newThemedPump is [newAppearancePump] plus the theme. A window is themed when h
-// is a [ThemeSink] or the app supplied mgr, which means it reads it either way;
-// its system preference then reaches mgr through the same pump, and the same
-// reading, that serves an [AppearanceSink].
-func newThemedPump(win gw.Backend, h Handler, mgr *toolkit.ThemeManager, supplied bool) *appearancePump {
+// is a [ThemeSink] or the app supplied the manager, which means it reads it
+// either way; its system preference then reaches the manager through the same
+// pump, and the same reading, that serves an [AppearanceSink].
+func newThemedPump(win gw.Backend, h Handler, share *themeShare) *appearancePump {
 	sink, _ := h.(ThemeSink)
-	if mgr == nil || (sink == nil && !supplied) {
+	if share == nil || (sink == nil && !share.supplied) {
 		return newAppearancePump(win, h)
 	}
-	tee := &themeTee{Handler: h, mgr: mgr}
+	tee := &themeTee{Handler: h, share: share}
 	tee.next, _ = h.(AppearanceSink)
 	if src, ok := win.(gw.AppearanceReader); ok && tee.next == nil {
 		win = fontless{win, src}
 	}
 	p := newAppearancePump(win, tee)
-	p.theme = &themeFeed{mgr: mgr, sink: sink}
+	p.theme = &themeFeed{mgr: share.mgr, sink: sink}
 	return p
 }
 
@@ -78,18 +93,17 @@ func newThemedPump(win gw.Backend, h Handler, mgr *toolkit.ThemeManager, supplie
 // [AppearanceSink] if it has one.
 type themeTee struct {
 	Handler
-	mgr        *toolkit.ThemeManager
-	next       AppearanceSink
-	dark, told bool
+	share *themeShare
+	next  AppearanceSink
 }
 
 // SystemAppearance tells the manager only when the preference itself moved, so
 // an accent change does not overwrite what an app following its own
 // toolkit.ColorScheme recorded.
 func (t *themeTee) SystemAppearance(a SystemAppearance) {
-	if !t.told || a.Dark != t.dark {
-		t.dark, t.told = a.Dark, true
-		t.mgr.SetSystemDark(a.Dark)
+	if s := t.share; !s.told || a.Dark != s.dark {
+		s.dark, s.told = a.Dark, true
+		s.mgr.SetSystemDark(a.Dark)
 	}
 	if t.next != nil {
 		t.next.SystemAppearance(a)
@@ -120,6 +134,9 @@ func (f *themeFeed) start() {
 		return
 	}
 	f.unsubscribe = f.mgr.OnChange(func() {
+		if f.closed.Load() {
+			return
+		}
 		f.dirty.Store(true)
 		if f.repaint != nil {
 			f.repaint()
@@ -135,18 +152,28 @@ func (f *themeFeed) poll() {
 	if f == nil {
 		return
 	}
-	f.restyled = f.dirty.Swap(false)
-	if f.restyled {
+	if f.dirty.Swap(false) {
+		f.restyled = true
 		f.use()
 	}
 }
 
-// wasRestyled reports whether the frame being composed follows a theme change.
-func (f *themeFeed) wasRestyled() bool { return f != nil && f.restyled }
+// takeRestyled reports whether the frame about to be presented follows a theme
+// change. It is asked only of a frame that will be presented, so one dropped for
+// a short buffer leaves the change owed to the next.
+func (f *themeFeed) takeRestyled() bool {
+	if f == nil {
+		return false
+	}
+	restyled := f.restyled
+	f.restyled = false
+	return restyled
+}
 
 // close ends the subscription; the manager outlives the window.
 func (f *themeFeed) close() {
 	if f != nil && f.unsubscribe != nil {
+		f.closed.Store(true)
 		f.unsubscribe()
 	}
 }
