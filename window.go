@@ -48,9 +48,6 @@ type SystemAppearance struct {
 	// Unknown is set it is the last mode the system did state, false if it
 	// never stated one.
 	Dark bool
-	// Unknown says the system expressed no light/dark preference, or could not
-	// be asked. Keep your own theme then: a false Dark does not mean light.
-	Unknown bool
 	// Accent is the user's accent colour (macOS controlAccentColor); only
 	// meaningful when HasAccent is set.
 	Accent    color.RGBA
@@ -58,6 +55,9 @@ type SystemAppearance struct {
 	// FontTTF is the raw system font (e.g. macOS SFNS.ttf). Empty on a poll that
 	// only refreshes colours, so the already-installed font is kept.
 	FontTTF []byte
+	// Unknown says the system expressed no light/dark preference, or could not
+	// be asked. Keep your own theme then: a false Dark does not mean light.
+	Unknown bool
 }
 
 // AppearanceSink is an optional [Handler] capability. A back-end that can read

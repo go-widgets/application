@@ -586,12 +586,14 @@ type appearancePump struct {
 	sink AppearanceSink
 	last SystemAppearance
 	set  bool
+	// stated is the last mode the system stated; the windows of one [Run] share it.
+	stated *bool
 	// theme is set for a themed window only (see newThemedPump).
 	theme *themeFeed
 }
 
 func newAppearancePump(win gw.Backend, h Handler) *appearancePump {
-	p := &appearancePump{}
+	p := &appearancePump{stated: new(bool)}
 	src, ok := win.(gw.AppearanceReader)
 	if !ok {
 		return p
@@ -640,7 +642,9 @@ func (p *appearancePump) poll() {
 func (p *appearancePump) read() SystemAppearance {
 	a := p.src.Appearance()
 	if a.Unknown {
-		a.Dark = p.last.Dark
+		a.Dark = *p.stated
+	} else {
+		*p.stated = a.Dark
 	}
 	return SystemAppearance{Dark: a.Dark, Unknown: a.Unknown, Accent: a.Accent, HasAccent: a.HasAccent}
 }

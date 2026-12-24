@@ -129,10 +129,11 @@ A system that does not say is never read as light: the app keeps the last mode
 the system stated, or its theme's default when there never was one.
 `AppearanceSink` sees this as `SystemAppearance.Unknown`, with `Dark` holding
 that last mode. An app may then feed the preference itself with
-`ThemeManager.Follow`; a mode the system states replaces it, so where the system
-does state one, call `Follow` once the window is open (from the `onReady`
-callback passed to `Run`, or from the handler). Opening a second window does not
-repeat the reading over it. Forced Light and Dark work everywhere; forcing a
+`ThemeManager.Follow`; a mode the system states replaces it, including the same
+mode as before when it is stated again after a spell without saying. So where
+the system does state one, call `Follow` once the window is open (from the
+`onReady` callback passed to `Run`, or from the handler). Opening a second
+window does not repeat an unchanged reading over it. Forced Light and Dark work everywhere; forcing a
 mode themes what the handler draws, not the title bar or native controls.
 These rows are read from the `window` back-ends' source; the unit tests use a
 fake window.

@@ -122,3 +122,105 @@ func TestSecondWindowOpenedWhileUnknown(t *testing.T) {
 		}
 	})
 }
+
+// A mode stated again after a spell without saying is told again, over what the
+// app followed in between.
+func TestStatedAgainAfterUnknown(t *testing.T) {
+	mgr := defaultThemeManager()
+	defer mgr.Close()
+	app := &bothSinks{themedApp: newThemedApp()}
+	runFrom(t, dark, Config{Theme: mgr}, app, func(w *themedWindow, frame func()) {
+		w.set(unknown)
+		frame()
+		mgr.Follow(fixedScheme(false))
+		frame()
+		if mgr.Dark() {
+			t.Fatal("the app's own choice was not kept while unknown")
+		}
+		w.set(dark)
+		frame()
+		app.last(t, 3, true, false)
+		if !mgr.Dark() || !app.dark() {
+			t.Fatal("a dark stated again was not followed")
+		}
+	})
+}
+
+// With no choice of the app's in between, the theme does not move at all.
+func TestStatedAgainAfterUnknownDoesNotRestyle(t *testing.T) {
+	app := &bothSinks{themedApp: newThemedApp()}
+	runFrom(t, dark, Config{}, app, func(w *themedWindow, frame func()) {
+		for _, a := range []gw.Appearance{unknown, dark} {
+			w.set(a)
+			frame()
+		}
+		if app.themes != 1 || !app.dark() {
+			t.Fatalf("themes=%d dark=%v, want the one dark theme", app.themes, app.dark())
+		}
+	})
+}
+
+// rawSink takes the appearance and is not themed.
+type rawSink struct {
+	plainHandler
+	seen []SystemAppearance
+}
+
+func (a *rawSink) SystemAppearance(s SystemAppearance) { a.seen = append(a.seen, s) }
+
+// Without any theme, an AppearanceSink keeps the last stated mode too.
+func TestUnthemedKnownThenUnknown(t *testing.T) {
+	app := &rawSink{}
+	runFrom(t, dark, Config{}, app, func(w *themedWindow, frame func()) {
+		w.set(unknown)
+		frame()
+		if len(app.seen) != 2 || !app.seen[1].Dark || !app.seen[1].Unknown {
+			t.Fatalf("seen %+v, want the last one dark and unknown", app.seen)
+		}
+	})
+}
+
+// runParent runs main, dark at start, in a window that can open others.
+func runParent(t *testing.T, main Handler, script func(*themedParent)) {
+	t.Helper()
+	parent := &themedParent{childParent: childParent{fakeWindow: newFakeWindow(true)}, script: script}
+	parent.ap = dark
+	withWindow(t, parent, false)
+	if err := run(Config{}, main, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The last stated mode belongs to the Run: a window that is not themed, opened
+// from a themed one with no Config.Theme, is handed it too.
+func TestUnthemedSecondWindowOpenedWhileUnknown(t *testing.T) {
+	runParent(t, newThemedApp(), func(parent *themedParent) {
+		parent.ap = unknown
+		app := &rawSink{}
+		w, err := OpenWindow(WindowConfig{}, app)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.Close()
+		if len(app.seen) != 1 || !app.seen[0].Dark || !app.seen[0].Unknown {
+			t.Fatalf("seen %+v, want dark and unknown", app.seen)
+		}
+	})
+}
+
+// And the other way round: what only an unthemed window read reaches the theme
+// of one opened later.
+func TestThemedSecondWindowAfterAnUnthemedMain(t *testing.T) {
+	runParent(t, &rawSink{}, func(parent *themedParent) {
+		parent.ap = unknown
+		app := newThemedApp()
+		w, err := OpenWindow(WindowConfig{}, app)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.Close()
+		if !app.dark() {
+			t.Fatal("the last stated dark was read as light")
+		}
+	})
+}
