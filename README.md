@@ -125,7 +125,8 @@ is not folded into the theme. A host using `Bind` themes its handler itself.
 
 Where the back-end reports nothing, forced Light and Dark still work, and an app
 may feed the preference itself with `ThemeManager.Follow`. Call it once the
-window is open (from `Config.OnReady` or the handler), not before `Run`: on X11
+window is open (from the `onReady` callback passed to `Run`, or from the
+handler), not before `Run`: on X11
 or Wayland without a portal the back-end's reading cannot yet be told from a real
 "light", so `Run`'s first one replaces a preference recorded earlier. Opening a
 second window does not repeat it. Forcing a mode themes what the handler draws;
