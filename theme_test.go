@@ -293,12 +293,16 @@ func TestSecondWindowThatFailsToOpenUnsubscribes(t *testing.T) {
 	setCurrentTheme(&themeShare{mgr: mgr})
 	defer setCurrentTheme(nil)
 	boom := errors.New("boom")
-	withCurrent(t, &childParent{fakeWindow: newFakeWindow(true), err: boom})
+	parent := &childParent{fakeWindow: newFakeWindow(true), err: boom}
+	withCurrent(t, parent)
 	app := newThemedApp()
 	if _, err := OpenWindow(WindowConfig{}, app); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 	mgr.SetMode(toolkit.ThemeDark)
+	// A change is handed over in a frame: one is drawn, so that a subscription
+	// left behind would show.
+	frame(parent.root.(*toolkit.Surface))
 	if !slices.Equal([]int{app.themes}, []int{1}) {
 		t.Fatalf("themes = %d, want only the first", app.themes)
 	}
