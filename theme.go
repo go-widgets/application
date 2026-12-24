@@ -158,10 +158,10 @@ func (f *themeFeed) poll() {
 	}
 }
 
-// takeRestyled reports whether the frame about to be presented follows a theme
-// change. It is asked only of a frame that will be presented, so one dropped for
-// a short buffer leaves the change owed to the next.
-func (f *themeFeed) takeRestyled() bool {
+// wasRestyled reports whether the frame about to be presented follows a theme
+// change, and forgets it. It is asked only of a frame that will be presented, so
+// one dropped for a short buffer leaves the change owed to the next.
+func (f *themeFeed) wasRestyled() bool {
 	if f == nil {
 		return false
 	}

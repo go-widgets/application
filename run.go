@@ -429,7 +429,7 @@ func bindFit(surf *toolkit.Surface, h Handler, scaleOf func() float64, ap *appea
 			// Asked even when the answer is discarded, so the handler's damage
 			// is consumed as on any frame. No rectangles means the whole frame.
 			rects := d.DamageRects()
-			if ap.theme.takeRestyled() {
+			if ap.theme.wasRestyled() {
 				return nil
 			}
 			return rects
