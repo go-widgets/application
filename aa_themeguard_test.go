@@ -30,3 +30,23 @@ func TestUnthemedFeedIsInert(t *testing.T) {
 		t.Error("no feed restyled a frame")
 	}
 }
+
+// Nobody to theme (outside Run, or a handler that neither implements
+// ThemeSink nor was given Config.Theme) means no feed at all.
+func TestNobodyToThemeGetsNoFeed(t *testing.T) {
+	for name, share := range map[string]*themeShare{
+		"outside Run": nil,
+		"no interest": {},
+	} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("%s: %v", name, r)
+				}
+			}()
+			if newThemedPump(nil, nil, share).theme != nil {
+				t.Errorf("%s: a feed was built", name)
+			}
+		}()
+	}
+}
