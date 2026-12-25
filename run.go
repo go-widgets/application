@@ -588,6 +588,9 @@ type appearancePump struct {
 	set  bool
 	// stated is the last mode the system stated; the windows of one [Run] share it.
 	stated *bool
+	// share is set for a themed window only: its manager is told by what it was
+	// last told, not by what this window last read.
+	share *themeShare
 	// theme is set for a themed window only (see newThemedPump).
 	theme *themeFeed
 }
@@ -626,6 +629,11 @@ func (p *appearancePump) poll() {
 		return
 	}
 	ap := p.read()
+	// Another window may have told the manager a mode this one never read, so
+	// this reading can be unchanged here and news there.
+	if p.share != nil && !ap.Unknown {
+		p.share.tell(ap.Dark)
+	}
 	// Compared field by field, not with ==: SystemAppearance carries the font
 	// bytes and a slice is not comparable. Only the look is compared anyway --
 	// the font never changes mid-session, and re-sending 8 MB because a struct

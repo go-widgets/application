@@ -95,6 +95,7 @@ func newThemedPump(win gw.Backend, h Handler, share *themeShare) *appearancePump
 	}
 	p := newAppearancePump(win, tee)
 	p.stated = &share.stated
+	p.share = share
 	p.theme = &themeFeed{mgr: share.mgr, sink: sink}
 	return p
 }
@@ -107,9 +108,18 @@ type themeTee struct {
 	next  AppearanceSink
 }
 
-// SystemAppearance tells the manager only when the preference itself moved, or
-// is stated again after a spell without, so an accent change does not overwrite
-// what an app following its own toolkit.ColorScheme recorded. An unknown mode
+// tell hands the manager a mode the system states, only when it is not the one
+// it was last told, or is stated again after a spell without, so an accent
+// change does not overwrite what an app following its own toolkit.ColorScheme
+// recorded.
+func (s *themeShare) tell(dark bool) {
+	if !s.told || s.lapsed || dark != s.dark {
+		s.dark, s.told, s.lapsed = dark, true, false
+		s.mgr.SetSystemDark(dark)
+	}
+}
+
+// SystemAppearance tells the manager the stated mode (see tell). An unknown one
 // leaves the manager what it had, unless a window without a theme has read
 // another one since.
 func (t *themeTee) SystemAppearance(a SystemAppearance) {
@@ -119,12 +129,11 @@ func (t *themeTee) SystemAppearance(a SystemAppearance) {
 		// Only a window without a theme can have read a mode the manager
 		// was not told.
 		if a.Dark != s.dark {
-			s.dark, s.told = a.Dark, true
+			s.dark = a.Dark
 			s.mgr.SetSystemDark(a.Dark)
 		}
-	} else if !s.told || s.lapsed || a.Dark != s.dark {
-		s.dark, s.told, s.lapsed = a.Dark, true, false
-		s.mgr.SetSystemDark(a.Dark)
+	} else {
+		s.tell(a.Dark)
 	}
 	if t.next != nil {
 		t.next.SystemAppearance(a)
