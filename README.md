@@ -133,8 +133,8 @@ that last mode. An app may then feed the preference itself with
 mode as before when it is stated again after a spell without saying. So where
 the system does state one, call `Follow` once the window is open (from the
 `onReady` callback passed to `Run`, or from the handler). Opening a second
-window does not repeat an unchanged reading over it. Forced Light and Dark work everywhere; forcing a
-mode themes what the handler draws, not the title bar or native controls.
+window does not repeat an unchanged reading over it. Forced Light and Dark
+work everywhere; forcing a mode themes what the handler draws, not the title bar or native controls.
 These rows are read from the `window` back-ends' source; the unit tests use a
 fake window.
 

@@ -224,3 +224,61 @@ func TestThemedSecondWindowAfterAnUnthemedMain(t *testing.T) {
 		}
 	})
 }
+
+// openThemed opens a themed window and returns its handler.
+func openThemed(t *testing.T) (*themedApp, *Window) {
+	t.Helper()
+	app := newThemedApp()
+	w, err := OpenWindow(WindowConfig{}, app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return app, w
+}
+
+// What an unthemed window read after the manager was last told reaches the next
+// themed window, whichever way the system moved.
+func TestThemedWindowAfterAnUnthemedReadingMoved(t *testing.T) {
+	for name, c := range map[string]struct{ told, moved gw.Appearance }{
+		"dark to light": {dark, light},
+		"light to dark": {light, dark},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runParent(t, &rawSink{}, func(parent *themedParent) {
+				parent.ap = c.told
+				_, w := openThemed(t)
+				w.Close()
+				for _, a := range []gw.Appearance{c.moved, unknown} {
+					parent.ap = a
+					frame(parent.main)
+				}
+				app, w := openThemed(t)
+				defer w.Close()
+				if app.dark() != c.moved.Dark {
+					t.Fatalf("dark=%v, want the last stated %v", app.dark(), c.moved.Dark)
+				}
+			})
+		})
+	}
+}
+
+// One spell without saying is news once: after the mode is stated again, an
+// accent change does not overwrite what the app followed.
+func TestLapseEndsWhenTheModeIsStatedAgain(t *testing.T) {
+	mgr := defaultThemeManager()
+	defer mgr.Close()
+	app := &bothSinks{themedApp: newThemedApp()}
+	runFrom(t, dark, Config{Theme: mgr}, app, func(w *themedWindow, frame func()) {
+		w.set(unknown)
+		frame()
+		w.set(dark)
+		frame()
+		mgr.Follow(fixedScheme(false))
+		w.set(gw.Appearance{Dark: true, HasAccent: true})
+		frame()
+		app.last(t, 4, true, false)
+		if mgr.Dark() || app.dark() {
+			t.Fatal("an accent change overwrote the app's choice")
+		}
+	})
+}
