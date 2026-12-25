@@ -7,7 +7,7 @@ require (
 	github.com/go-widgets/painter v0.22.0
 	github.com/go-widgets/toolkit v0.440.6
 	github.com/go-widgets/tray v0.18.1
-	github.com/go-widgets/window v0.114.0
+	github.com/go-widgets/window v0.114.1
 	github.com/godbus/dbus/v5 v5.2.4
 	golang.org/x/sys v0.51.0
 )

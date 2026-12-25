@@ -211,8 +211,8 @@ func TestThemePumpLeavesAppearanceSinksAlone(t *testing.T) {
 	}
 }
 
-// Where the back-end cannot report the look (a browser, GTK, Android), System
-// is light and the forced modes still work.
+// Where the back-end cannot report the look (Android), System is
+// light and the forced modes still work.
 func TestThemeWithoutAnAppearanceReader(t *testing.T) {
 	mgr := defaultThemeManager()
 	app := newThemedApp()
@@ -313,9 +313,11 @@ type themedParent struct {
 	childParent
 	ap     gw.Appearance
 	script func(*themedParent)
+	main   *toolkit.Surface
 }
 
-func (p *themedParent) Run(toolkit.Widget) error {
+func (p *themedParent) Run(root toolkit.Widget) error {
+	p.main = root.(*toolkit.Surface)
 	p.script(p)
 	return nil
 }
