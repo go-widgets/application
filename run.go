@@ -629,10 +629,15 @@ func (p *appearancePump) poll() {
 		return
 	}
 	ap := p.read()
-	// Another window may have told the manager a mode this one never read, so
-	// this reading can be unchanged here and news there.
-	if p.share != nil && !ap.Unknown {
-		p.share.tell(ap.Dark)
+	// What another window read can make an unchanged reading here news to the
+	// manager: it may have been told a mode this one never read, or a spell
+	// without one may have been ended and begun again.
+	if p.share != nil {
+		if ap.Unknown {
+			p.share.lapsed = true
+		} else {
+			p.share.tell(ap.Dark)
+		}
 	}
 	// Compared field by field, not with ==: SystemAppearance carries the font
 	// bytes and a slice is not comparable. Only the look is compared anyway --

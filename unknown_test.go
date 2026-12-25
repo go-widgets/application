@@ -347,3 +347,59 @@ func TestThemedWindowAfterTheUnthemedReadingMovedTwice(t *testing.T) {
 		}
 	})
 }
+
+// A spell only one window has read in full still counts for it, though its own
+// reading has not moved since the spell before.
+func TestALapseAfterOneAnotherWindowEndedIsNotMissed(t *testing.T) {
+	mgr := defaultThemeManager()
+	defer mgr.Close()
+	runThemed(t, mgr, true, func(parent *themedParent) {
+		parent.ap = unknown
+		frame(parent.main)
+		parent.ap = dark
+		_, w := openThemed(t)
+		w.Close()
+		mgr.Follow(fixedScheme(false))
+		parent.ap = unknown
+		frame(parent.main)
+		frame(parent.main)
+		if mgr.Dark() {
+			t.Fatal("a system that does not say overwrote the app's choice")
+		}
+		parent.ap = dark
+		frame(parent.main)
+		if !mgr.Dark() {
+			t.Fatal("dark stated again after a spell did not replace the choice")
+		}
+	})
+}
+
+// A window that only opens during a spell, and never polls, counts it too.
+func TestALapseOnlyAWindowsFirstReadingSaw(t *testing.T) {
+	mgr := defaultThemeManager()
+	defer mgr.Close()
+	runThemed(t, mgr, true, func(parent *themedParent) {
+		parent.ap = unknown
+		_, w := openThemed(t)
+		w.Close()
+		mgr.Follow(fixedScheme(false))
+		parent.ap = dark
+		frame(parent.main)
+		if !mgr.Dark() {
+			t.Fatal("dark stated again after a spell did not replace the choice")
+		}
+	})
+}
+
+// The first mode the system states replaces what the app set before Run, light
+// included.
+func TestTheFirstStatedLightReplacesADarkSetBeforeRun(t *testing.T) {
+	mgr := defaultThemeManager()
+	defer mgr.Close()
+	mgr.SetSystemDark(true)
+	runThemed(t, mgr, false, func(*themedParent) {
+		if mgr.Dark() {
+			t.Fatal("the stated light did not reach the manager")
+		}
+	})
+}
