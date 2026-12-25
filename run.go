@@ -586,12 +586,14 @@ type appearancePump struct {
 	sink AppearanceSink
 	last SystemAppearance
 	set  bool
+	// stated is the last mode the system stated; the windows of one [Run] share it.
+	stated *bool
 	// theme is set for a themed window only (see newThemedPump).
 	theme *themeFeed
 }
 
 func newAppearancePump(win gw.Backend, h Handler) *appearancePump {
-	p := &appearancePump{}
+	p := &appearancePump{stated: new(bool)}
 	src, ok := win.(gw.AppearanceReader)
 	if !ok {
 		return p
@@ -628,14 +630,21 @@ func (p *appearancePump) poll() {
 	// bytes and a slice is not comparable. Only the look is compared anyway --
 	// the font never changes mid-session, and re-sending 8 MB because a struct
 	// compare said "different" would be the worst kind of correct.
-	if ap.Dark == p.last.Dark && ap.HasAccent == p.last.HasAccent && ap.Accent == p.last.Accent {
+	if ap.Dark == p.last.Dark && ap.Unknown == p.last.Unknown && ap.HasAccent == p.last.HasAccent && ap.Accent == p.last.Accent {
 		return
 	}
-	p.last.Dark, p.last.Accent, p.last.HasAccent = ap.Dark, ap.Accent, ap.HasAccent
+	p.last.Dark, p.last.Unknown, p.last.Accent, p.last.HasAccent = ap.Dark, ap.Unknown, ap.Accent, ap.HasAccent
 	p.sink.SystemAppearance(ap)
 }
 
+// read asks the window. An unknown mode keeps the last one stated, so it is
+// never read as light.
 func (p *appearancePump) read() SystemAppearance {
 	a := p.src.Appearance()
-	return SystemAppearance{Dark: a.Dark, Accent: a.Accent, HasAccent: a.HasAccent}
+	if a.Unknown {
+		a.Dark = *p.stated
+	} else {
+		*p.stated = a.Dark
+	}
+	return SystemAppearance{Dark: a.Dark, Unknown: a.Unknown, Accent: a.Accent, HasAccent: a.HasAccent}
 }

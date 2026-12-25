@@ -44,7 +44,9 @@ var ErrUnsupported = errors.New("application: no native window back-end on this 
 // SystemAppearance carries look-and-feel harvested from the host UI so the
 // renderer can match the live system look rather than a fixed palette.
 type SystemAppearance struct {
-	// Dark is the effective dark/light mode (macOS effectiveAppearance).
+	// Dark is the effective dark/light mode (macOS effectiveAppearance). When
+	// Unknown is set it is the last mode the system did state, false if it
+	// never stated one.
 	Dark bool
 	// Accent is the user's accent colour (macOS controlAccentColor); only
 	// meaningful when HasAccent is set.
@@ -53,6 +55,9 @@ type SystemAppearance struct {
 	// FontTTF is the raw system font (e.g. macOS SFNS.ttf). Empty on a poll that
 	// only refreshes colours, so the already-installed font is kept.
 	FontTTF []byte
+	// Unknown says the system expressed no light/dark preference, or could not
+	// be asked. Keep your own theme then: a false Dark does not mean light.
+	Unknown bool
 }
 
 // AppearanceSink is an optional [Handler] capability. A back-end that can read

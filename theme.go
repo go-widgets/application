@@ -46,10 +46,14 @@ type themeShare struct {
 	// supplied says mgr is [Config.Theme], which the app may read from any
 	// window, with or without a [ThemeSink].
 	supplied bool
+	// stated is the last mode the system stated to any window, themed or not: what
+	// a window reads while the system says nothing. UI thread only, as below.
+	stated bool
 	// dark and told are what the manager was last told the system says, so that
 	// opening a window does not repeat it over what an app's own
-	// toolkit.ColorScheme recorded since. UI thread only.
-	dark, told bool
+	// toolkit.ColorScheme recorded since. lapsed says the system has said nothing
+	// after that, so the next mode it states is news even if it is the same one.
+	dark, told, lapsed bool
 }
 
 // themeFeed carries one window's theme from the manager to its handler. A window
@@ -76,8 +80,13 @@ type themeFeed struct {
 // pump, and the same reading, that serves an [AppearanceSink].
 func newThemedPump(win gw.Backend, h Handler, share *themeShare) *appearancePump {
 	sink, _ := h.(ThemeSink)
-	if share == nil || (sink == nil && !share.supplied) {
+	if share == nil {
 		return newAppearancePump(win, h)
+	}
+	if sink == nil && !share.supplied {
+		p := newAppearancePump(win, h)
+		p.stated = &share.stated
+		return p
 	}
 	tee := &themeTee{Handler: h, share: share}
 	tee.next, _ = h.(AppearanceSink)
@@ -85,6 +94,7 @@ func newThemedPump(win gw.Backend, h Handler, share *themeShare) *appearancePump
 		win = fontless{win, src}
 	}
 	p := newAppearancePump(win, tee)
+	p.stated = &share.stated
 	p.theme = &themeFeed{mgr: share.mgr, sink: sink}
 	return p
 }
@@ -97,12 +107,21 @@ type themeTee struct {
 	next  AppearanceSink
 }
 
-// SystemAppearance tells the manager only when the preference itself moved, so
-// an accent change does not overwrite what an app following its own
-// toolkit.ColorScheme recorded.
+// SystemAppearance tells the manager only when the preference itself moved, or
+// is stated again after a spell without, so an accent change does not overwrite
+// what an app following its own toolkit.ColorScheme recorded. An unknown mode
+// leaves the manager what it had; one that was never told anything takes a dark
+// that only a window without a theme has read.
 func (t *themeTee) SystemAppearance(a SystemAppearance) {
-	if s := t.share; !s.told || a.Dark != s.dark {
-		s.dark, s.told = a.Dark, true
+	s := t.share
+	if a.Unknown {
+		s.lapsed = true
+		if !s.told && a.Dark {
+			s.dark, s.told = true, true
+			s.mgr.SetSystemDark(true)
+		}
+	} else if !s.told || s.lapsed || a.Dark != s.dark {
+		s.dark, s.told, s.lapsed = a.Dark, true, false
 		s.mgr.SetSystemDark(a.Dark)
 	}
 	if t.next != nil {
