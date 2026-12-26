@@ -123,7 +123,7 @@ is not folded into the theme. A host using `Bind` themes its handler itself.
 | X11, Wayland, GTK4 | yes, when the XDG desktop portal states one | yes (portal re-read, 500 ms cache) |
 | browser tab | yes | yes |
 | wasmbox client | yes, when the compositor sends `color_scheme` | yes |
-| Android | no | no |
+| Android (APK) | yes, when the host announces one | yes (the switch repaints the window) |
 
 A system that does not say is never read as light: the app keeps the last mode
 the system stated, or its theme's default when there never was one.
@@ -137,7 +137,14 @@ window does not repeat an unchanged reading over it. Forced Light and Dark
 work everywhere; forcing a mode themes what the handler draws, not the title
 bar or native controls.
 These rows are read from the `window` back-ends' source; the unit tests use a
-fake window.
+fake window, and on Linux one also runs the Android back-end against a fake host.
+
+On Android the APK's Java host announces the mode, so build it from the same
+`go-widgets/android` version as `go.mod` requires: a host from before android
+v0.17.0 announces none. There is no accent colour and no system font there. The
+margins under the system bars and the keyboard are painted with the same theme
+`UseTheme` gets, or the `Config.Theme` manager's; with neither they keep the
+window's dark default.
 
 ## Accessibility of painted widgets
 
