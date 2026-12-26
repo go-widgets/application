@@ -142,6 +142,7 @@ func run(cfg Config, h Handler, onReady func(), quit <-chan struct{}) error {
 		ap.theme.attach(r.Repaint)
 	}
 	defer ap.theme.close()
+	ap.theme.surrounds(win)
 	bind(surf, h, scaleOf, ap, onReady)
 
 	// The handler's Frame is also this application's CLOCK, not just its

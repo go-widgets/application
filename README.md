@@ -140,8 +140,11 @@ These rows are read from the `window` back-ends' source; the unit tests use a
 fake window, and on Linux one also runs the Android back-end against a fake host.
 
 On Android the APK's Java host announces the mode, so build it from the same
-`go-widgets/android` version as `go.mod` requires: an older host announces none.
-There is no accent colour and no system font there.
+`go-widgets/android` version as `go.mod` requires: a host from before android
+v0.17.0 announces none. There is no accent colour and no system font there. The
+margins under the system bars and the keyboard are painted with the same theme
+`UseTheme` gets, or the `Config.Theme` manager's; with neither they keep the
+window's dark default.
 
 ## Accessibility of painted widgets
 

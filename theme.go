@@ -62,7 +62,10 @@ type themeFeed struct {
 	mgr  *toolkit.ThemeManager
 	sink ThemeSink // nil when the app only reads the manager itself
 	// repaint asks the window for a frame; nil when it cannot be asked.
-	repaint     func()
+	repaint func()
+	// surround hands the theme to a window that paints around the handler; nil
+	// when it paints nothing there.
+	surround    func(*toolkit.Theme)
 	unsubscribe func()
 	// dirty is raised by the manager, from whatever goroutine changed it.
 	dirty atomic.Bool
@@ -157,6 +160,20 @@ func (f *themeFeed) attach(repaint func()) {
 	}
 }
 
+// themedWindowArea is a window that paints around the handler in a theme of its
+// own: an Android window, whose margins under the system bars and the keyboard
+// are filled with it.
+type themedWindowArea interface {
+	SetTheme(*toolkit.Theme)
+}
+
+// surrounds gives win every theme the handler is given, if it paints with one.
+func (f *themeFeed) surrounds(win gw.Backend) {
+	if t, ok := win.(themedWindowArea); ok && f != nil {
+		f.surround = t.SetTheme
+	}
+}
+
 // start subscribes to the manager and hands the handler the theme. It follows
 // the pump's own start, which told the manager what the system says.
 func (f *themeFeed) start() {
@@ -208,9 +225,13 @@ func (f *themeFeed) close() {
 	}
 }
 
-// use hands the handler the theme in effect.
+// use hands the theme in effect to the handler and to the window around it.
 func (f *themeFeed) use() {
+	theme := f.mgr.Theme()
 	if f.sink != nil {
-		f.sink.UseTheme(f.mgr.Theme())
+		f.sink.UseTheme(theme)
+	}
+	if f.surround != nil {
+		f.surround(theme)
 	}
 }
